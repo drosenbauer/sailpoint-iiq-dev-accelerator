@@ -77,6 +77,29 @@
                     "default": "",
                     "scope": "application"
                 },
+                "iiq-dev-accelerator.sensitiveEnvironments": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "default": [],
+                    "description": "List of sensitive environments (e.g., 'prod', 'uat')"
+                },
+                "iiq-dev-accelerator.safeEnvironment": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Safe environment to auto-switch to on timeout (empty = no auto-switch)"
+                },
+                "iiq-dev-accelerator.inactivityTimeout": {
+                    "type": "number",
+                    "default": 15,
+                    "description": "Minutes of inactivity before switching to safe environment"
+                },
+                "iiq-dev-accelerator.enableTimeoutWarning": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Show warning when connected to sensitive environment"
+                },
                 "iiq-dev-accelerator.iiq_url": {
                     "type": "string",
                     "description": "url for your iiq site",

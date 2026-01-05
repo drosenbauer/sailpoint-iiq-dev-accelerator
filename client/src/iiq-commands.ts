@@ -15,6 +15,7 @@ import {API as GitAPI, Repository, GitExtension, Status} from './typings/git';
 import {PathProposer} from './pathProposer';
 import {beautifyIIQObject, sanitizeIIQObjectName} from './xmlUtils';
 import { integer } from 'vscode-languageclient';
+import { SafetyManager } from './SafetyManager';
 
 const fg = require('fast-glob');
 
@@ -138,6 +139,7 @@ export class IIQCommands {
   private g_fullWFPath = path.resolve(__dirname, "../../iiq-wf/workflow.xml");
   private g_workspaceFolder: string = null;
   private g_baseSSBFolder: string = null;
+  safetyManager?: SafetyManager;
 
   private initVariables(){
     if(!vscode.workspace.workspaceFolders){
@@ -254,7 +256,18 @@ export class IIQCommands {
   }
 
   public updateStatusBar(text: string){
-    this.g_statusBarEnvItem.text = text;
+    const config = vscode.workspace.getConfiguration("iiq-dev-accelerator");
+    const sensitiveEnvs = config.get<string[]>("sensitiveEnvironments", []);
+    const currentEnv = config.get<string>("environment", "");
+
+    let redDotEmoji = "&#128308;"; // Unicode for red circle";
+
+    let displayText = text;
+    if(sensitiveEnvs.includes(currentEnv)) {
+      displayText = `${redDotEmoji} ${text}`;
+    }
+
+    this.g_statusBarEnvItem.text = displayText;
     if(this.g_statusBarEnvItem.text){
       this.g_statusBarEnvItem.show();
     }else{
@@ -685,6 +698,8 @@ export class IIQCommands {
 
   public async importJava(){
     const [url, username, password] = await this.getSiteConfig();
+    this.safetyManager?.recordActivity("Import Java Class");
+
     var classPath = await this.getIIQClassPath();
     var outputClassDir = tmp.dirSync().name.replace(/\\/g, "/");
     var javaFile = vscode.window.activeTextEditor.document.fileName.replace(/\\/g, "/");
@@ -818,6 +833,7 @@ export class IIQCommands {
   }
 
   private async importFileXML(fileContent = null, resolveTokens = true): Promise<[boolean, {}]> {
+    this.safetyManager?.recordActivity("Import XML File");
 
     var withProgress = false;
     var processFileErrors = {};
@@ -926,6 +942,8 @@ export class IIQCommands {
       return;
     }
 
+    this.safetyManager?.recordActivity("Run Task");
+
     var post_body =
     {
       "workflowArgs":
@@ -994,6 +1012,8 @@ export class IIQCommands {
           if (isTaskComplete(new_xml_obj)) {
             await turnOnOffRefresh(false);
             vscode.window.showInformationMessage(`Task is complete`);
+          } else {
+            this.safetyManager?.recordActivity("Task refresh");
           }
         }
 
@@ -1179,6 +1199,8 @@ export class IIQCommands {
   }
 
   public async runRule(ruleName = null){
+    this.safetyManager?.recordActivity("Run rule");
+
     let rulesMap = await this.getRuleNames(ruleName);
     if(!ruleName){
       ruleName = await vscode.window.showQuickPick(Object.keys(rulesMap),
@@ -1233,6 +1255,8 @@ export class IIQCommands {
   }
 
   public async evalBS(){
+    this.safetyManager?.recordActivity("Evaluate BeanShell script");
+
     var editor = vscode.window.activeTextEditor;
     if(!editor || !editor.document){
       vscode.window.showInformationMessage(`Please open a document and select your BeanShell script`);
@@ -1273,6 +1297,8 @@ export class IIQCommands {
   }
 
   public async getLog(){
+    this.safetyManager?.recordActivity("Get log");
+
     var post_body =
     {
       "workflowArgs":
@@ -1690,6 +1716,8 @@ export class IIQCommands {
   }
 
   public async deleteObject(){
+    this.safetyManager?.recordActivity("Delete object");
+
     var classes = await this.getClasses();
     if(!classes){
       vscode.window.showInformationMessage("No classes were found, exiting");
@@ -1735,6 +1763,8 @@ export class IIQCommands {
   }
 
   public async deleteCurrentObject(){
+    this.safetyManager?.recordActivity("Delete current object");
+
     const theClass = this.g_contextManager.getObjClass();
     const objId = this.g_contextManager.getObjId();
     const objName = this.g_contextManager.getObjName();
@@ -2010,6 +2040,8 @@ export class IIQCommands {
       return;
     }
 
+    this.safetyManager?.recordActivity("Compare local file with deployed");
+
     const parsedXml = this.parseXMLObject();
     const keys = Object.keys(parsedXml);
     if(!keys || keys.length == 0 || keys.length > 1){
@@ -2071,6 +2103,8 @@ export class IIQCommands {
       return;
     }
 
+    this.safetyManager?.recordActivity("Deploy open files");
+
     const openFiles = await this.collectOpenXMLFiles();
     const files = openFiles.map(f => path.basename(f)).join("\n");
 
@@ -2125,6 +2159,8 @@ export class IIQCommands {
       return;
     }
 
+    this.safetyManager?.recordActivity("Refresh object");
+
     var editor = vscode.window.activeTextEditor;
     var theClass = this.g_contextManager.getObjClass();
     var objId = this.g_contextManager.getObjId();
@@ -2178,6 +2214,8 @@ export class IIQCommands {
         return;
       }
     }
+
+    this.safetyManager?.recordActivity("Export objects");
 
     var classes = await this.getClasses();
     if(!classes){
@@ -2271,6 +2309,8 @@ export class IIQCommands {
       return;
     }
 
+    this.safetyManager?.recordActivity("Import certificate");
+
     const [_, username, password] = await this.getSiteConfig();
     const fileName = vscode.window.activeTextEditor.document.fileName;
     const certName = path.parse(fileName).name;
@@ -2352,6 +2392,8 @@ export class IIQCommands {
   public async restartTomcat(){
     const [_, username, password] = await this.getSiteConfig();
     var urls: string[] = await this.getURLs();
+
+    this.safetyManager?.recordActivity("Restart Tomcat");
 
     urls = await vscode.window.showQuickPick(urls,
       {placeHolder: `Pick servers that you want to restart the Tomcat instances on`, ignoreFocusOut: true, canPickMany: true});

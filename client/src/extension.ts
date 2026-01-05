@@ -7,9 +7,13 @@ import { CancellationToken, ExecuteCommandParams, ExecuteCommandRequest, Languag
 import { Commands, IIQCommands } from "./iiq-commands";
 import { projectActivationProgress } from './IIQProjectActivationProgress';
 import { getBSVirtualContent, isInsideBS } from './embedded-bs';
+import { SafetyManager } from './SafetyManager';
+import { CONFIG_ENVIRONMENT, SECTION_CONF } from './constants';
 
 let languageClient: LanguageClient;
 let iiqCommands: IIQCommands = new IIQCommands();
+
+let safetyManager: SafetyManager;
 
 async function startLanguageClient(ctx: vscode.ExtensionContext) {
   let serverModule = ctx.asAbsolutePath(
@@ -134,7 +138,16 @@ function shouldStartLSP(ctx: vscode.ExtensionContext): boolean {
 
 export async function activate(ctx: vscode.ExtensionContext) {
 
-  console.log('Congratulations, your extension "sailpoint-iiq-dev-accelerator" is now active!');
+  console.log("Activating SailPoint IIQ Dev Accelerator extension");
+
+  safetyManager = new SafetyManager(async (safeEnv: string) => {
+    await vscode.workspace.getConfiguration('iiq-dev-accelerator').update('environment', safeEnv, true);
+    iiqCommands.updateStatusBarIfEnvironmentIsSet();
+  });
+
+  iiqCommands.safetyManager = safetyManager;
+
+  ctx.subscriptions.push(safetyManager);
 
   let statusBarEnvItem = iiqCommands.getStatusBar();
   statusBarEnvItem.command = 'iiq-dev-accelerator.switchEnv';
@@ -166,10 +179,20 @@ export async function activate(ctx: vscode.ExtensionContext) {
 
   if (shouldStartLSP(ctx)) {
     await startLanguageClient(ctx);
-  }
-  else {
+  } else {
     iiqCommands.updateStatusBarIfEnvironmentIsSet();
   }
+
+  ctx.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration("iiq-dev-accelerator.environment")) {
+        const newEnv = vscode.workspace
+          .getConfiguration(SECTION_CONF)
+          .get<string>(CONFIG_ENVIRONMENT, "");
+        safetyManager.updateCurrentEnvironment(newEnv);
+      }
+    })
+  );
 }
 
 export function deactivate() {

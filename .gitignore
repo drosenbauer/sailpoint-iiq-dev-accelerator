@@ -6,4 +6,4 @@ src/scratch.js
 *.bat
 out
 beanshell_grammar/.antlr
-
+.DS_Store
